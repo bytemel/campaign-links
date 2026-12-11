@@ -4,7 +4,7 @@ import { db, migrate } from "../lib/db.js";
 import { tagged, isBot, device, campaignTag } from "../lib/core.js";
 
 const page = (status, title, body) => new Response(
-  `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title><link rel="stylesheet" href="/style.css"><main class="wrap top"><h1>${title}</h1><p>${body}</p><p><a href="/">Campaign Links</a></p></main></html>`,
+  `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title>${title} | Campaign Links</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/app.css"><body><header class="bar"><div class="wrap bar-in"><a class="logo" href="/">Campaign Links</a></div></header><main id="main" class="wrap"><section class="intro"><h1>${title}</h1><p class="lead">${body}</p><p><a class="btn btn-primary" href="/">Go to Campaign Links</a></p></section></main></body></html>`,
   { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } },
 );
 

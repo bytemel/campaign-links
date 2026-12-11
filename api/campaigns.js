@@ -1,8 +1,9 @@
 // POST: create a campaign with one short link per channel. GET ?slug=: links and click stats
 // (needs the manage key in x-manage-key, except for the public demo).
+// PATCH: add channels or change where people land. Always needs the key, so the demo can never be changed.
 import { db, migrate, allow, hash } from "../lib/db.js";
 import { json, readJson, route, fail } from "../lib/http.js";
-import { CHANNELS, campaignInput, newSlug, newKey, newCode, stats } from "../lib/core.js";
+import { CHANNELS, campaignInput, destinationInput, channelsInput, linkSpec, MAX_CHANNELS, newSlug, newKey, newCode, stats } from "../lib/core.js";
 
 const TTL_DAYS = Number(process.env.LINK_TTL_DAYS) || 30; // short links on a free demo expire, so nobody can use it as a spam shortener
 
@@ -23,12 +24,34 @@ export const POST = route(async (request) => {
 });
 
 async function insertLinks(sql, campaignId, channels) {
-  const rows = channels.map((ch) => ({ code: newCode(), channel: ch, source: CHANNELS[ch].source, medium: CHANNELS[ch].medium }));
+  const rows = channels.map((ch) => ({ code: newCode(), ...linkSpec(ch) }));
   await sql`
     insert into campaign_links.links (code, campaign_id, channel, utm_source, utm_medium)
     select x.code, ${campaignId}, x.channel, x.source, x.medium
-    from jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) as x(code text, channel text, source text, medium text)`;
+    from jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) as x(code text, channel text, source text, medium text)
+    on conflict do nothing`;
 }
+
+export const PATCH = route(async (request) => {
+  await migrate();
+  if (!(await allow(request, "edit", 30, 60))) throw fail(429, "That is a lot of changes. Try again in an hour.");
+  const body = await readJson(request);
+  const slug = String(body.slug || "");
+  if (!/^[a-z0-9]{3,16}$/.test(slug)) throw fail(404, "No campaign here.");
+  const sql = db();
+  const [c] = await sql`select id, destination, key_hash, is_demo from campaign_links.campaigns where slug = ${slug}`;
+  if (!c) throw fail(404, "No campaign here. Check the link.");
+  if (c.is_demo) throw fail(403, "The demo cannot be changed. Make your own campaign to try this.");
+  if (hash(request.headers.get("x-manage-key") || "") !== c.key_hash) throw fail(403, "Open this from your private stats link.");
+  const destination = body.destination == null ? null : destinationInput(body.destination, new URL(request.url).host);
+  const existing = (await sql`select channel from campaign_links.links where campaign_id = ${c.id}`).map((l) => l.channel.toLowerCase());
+  const add = channelsInput(body).filter((ch) => !existing.includes(ch.toLowerCase()));
+  if (!add.length && (!destination || destination === c.destination)) throw fail(400, "Nothing to change. Pick a new channel or edit the link.");
+  if (existing.length + add.length > MAX_CHANNELS) throw fail(400, `A campaign can have up to ${MAX_CHANNELS} channels.`);
+  if (destination && destination !== c.destination) await sql`update campaign_links.campaigns set destination = ${destination} where id = ${c.id}`;
+  if (add.length) await insertLinks(sql, c.id, add);
+  return json({ ok: true, added: add.length, destination: destination || c.destination });
+});
 
 export const GET = route(async (request) => {
   await migrate();
@@ -51,7 +74,7 @@ export const GET = route(async (request) => {
     ok: true,
     campaign: { slug: c.slug, name: c.name, destination: c.destination, demo: c.is_demo, expiresAt: c.expires_at ? new Date(c.expires_at).toISOString() : null },
     links: links.map((l) => ({ code: l.code, channel: l.channel, label: CHANNELS[l.channel]?.label || l.channel })),
-    stats: stats(links, rows),
+    stats: stats(links, rows, { shiftSamples: c.is_demo }),
   });
 });
 

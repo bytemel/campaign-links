@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { campaignInput, campaignTag, tagged, isBot, device, stats, newCode, CHANNELS } from "../lib/core.js";
+import { campaignInput, campaignTag, tagged, isBot, device, stats, shiftSeeded, newCode, CHANNELS, channelsInput, destinationInput, linkSpec } from "../lib/core.js";
 
 test("campaign input checks the link and the channels", () => {
   const c = campaignInput({ name: " Cohort 5  applications ", destination: "https://example.org/apply?ref=1", channels: ["whatsapp", "poster", "bogus", "whatsapp"] });
@@ -58,4 +58,39 @@ test("stats split people from previews and bucket by Nairobi day", () => {
 test("codes avoid look-alike characters", () => {
   for (let i = 0; i < 200; i++) assert.match(newCode(), /^[2-9a-km-zA-HJ-NP-Z]{7}$/);
   assert.ok(Object.keys(CHANNELS).length >= 8);
+});
+
+test("a typed channel name becomes its own link, or the listed channel it matches", () => {
+  assert.deepEqual(channelsInput({ channels: ["whatsapp"], custom: "  Radio  Citizen " }), ["whatsapp", "Radio Citizen"]);
+  assert.deepEqual(channelsInput({ channels: ["whatsapp"], custom: "WhatsApp" }), ["whatsapp"], "no second WhatsApp link");
+  assert.deepEqual(channelsInput({ custom: "poster qr" }), ["poster"]);
+  assert.throws(() => channelsInput({ custom: "x".repeat(31) }), /30/);
+  assert.throws(() => channelsInput({ custom: "!!!" }), /letters or numbers/);
+  assert.deepEqual(linkSpec("Radio Citizen"), { channel: "Radio Citizen", source: "radio-citizen", medium: "other" });
+  assert.deepEqual(linkSpec("email"), { channel: "email", source: "newsletter", medium: "email" });
+  assert.deepEqual(campaignInput({ name: "x", destination: "https://example.org", custom: "Radio" }).channels, ["Radio"]);
+});
+
+test("a changed destination gets the same checks as a new one", () => {
+  assert.equal(destinationInput(" https://example.org/apply "), "https://example.org/apply");
+  assert.throws(() => destinationInput("javascript:alert(1)"), /https/);
+  assert.throws(() => destinationInput("https://me.app/c/abc", "me.app"), /another short link/);
+});
+
+test("demo sample clicks move forward so the newest lands on today", () => {
+  const rows = [
+    { code: "aaa", day: "2026-10-14", device: "phone", bot: false, seeded: true, n: 3 },
+    { code: "aaa", day: "2026-10-26", device: "phone", bot: false, seeded: true, n: 5 },
+    { code: "aaa", day: "2026-10-27", device: "phone", bot: false, seeded: false, n: 2 },
+  ];
+  const moved = shiftSeeded(rows, "2026-12-10");
+  assert.deepEqual(moved.map((r) => r.day), ["2026-11-28", "2026-12-10", "2026-10-27"], "real clicks keep their day");
+  assert.equal(shiftSeeded(rows, "2026-10-20"), rows, "never moved backwards");
+  const links = [{ code: "aaa", channel: "whatsapp" }];
+  const now = new Date("2026-12-10T09:00:00Z");
+  assert.equal(stats(links, rows, { now }).channels[0].series.reduce((a, b) => a + b, 0), 0, "real campaigns are not shifted");
+  const s = stats(links, rows, { now, shiftSamples: true });
+  assert.equal(s.channels[0].series.at(-1), 5);
+  assert.equal(s.channels[0].series.reduce((a, b) => a + b, 0), 8);
+  assert.equal(s.people, 10, "totals do not change");
 });

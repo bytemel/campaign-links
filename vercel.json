@@ -2,8 +2,9 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "outputDirectory": "public",
   "cleanUrls": true,
+  "functions": { "api/page.js": { "includeFiles": "public/index.html" } },
   "rewrites": [
-    { "source": "/s/:slug", "destination": "/" },
+    { "source": "/s/:slug", "destination": "/api/page?view=s&slug=:slug" },
     { "source": "/c/:code", "destination": "/api/go?code=:code" }
   ],
   "headers": [

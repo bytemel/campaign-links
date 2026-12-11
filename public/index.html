@@ -6,10 +6,12 @@
   <title>Campaign Links: which channel brought your applicants</title>
   <meta name="description" content="One short link per channel with honest click counts. Link previews are counted apart, so the numbers mean people.">
   <meta name="color-scheme" content="light dark">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232a4fa8'/%3E%3Cpath d='M9 22V16M14 22V11M19 22V14M24 22V8' fill='none' stroke='%23fff' stroke-width='2.8' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%239d2a3f'/%3E%3Cpath d='M9 22V16M14 22V11M19 22V14M24 22V8' fill='none' stroke='%23fff' stroke-width='2.8' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="canonical" href="https://campaign-links-theta.vercel.app/">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preload" href="/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
   <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Campaign Links">
   <meta property="og:title" content="Campaign Links: which channel brought your applicants">
   <meta property="og:description" content="One short link per channel with honest click counts. Link previews are counted apart, so the numbers mean people.">
   <meta property="og:url" content="https://campaign-links-theta.vercel.app/">
@@ -20,19 +22,23 @@
   <meta name="twitter:image" content="https://campaign-links-theta.vercel.app/og.png">
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/app.css">
+  <script type="module" src="/site.js"></script>
   <script type="module" src="/app.js"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
-  <header class="top">
-    <div class="wrap">
-      <p class="crumb"><a href="/">Campaign Links</a></p>
-      <h1 id="title">Which channel brought your applicants?</h1>
-      <p class="lead" id="lead">One short link per channel. Post the WhatsApp link in WhatsApp, the poster QR on the poster. The counts tell you where people came from, with link previews taken out.</p>
+  <header class="bar">
+    <div class="wrap bar-in">
+      <a class="logo" href="/" data-home>Campaign Links</a>
+      <nav class="nav" aria-label="Main"><a href="https://github.com/bytemel/campaign-links">GitHub</a></nav>
     </div>
   </header>
 
   <main id="main" class="wrap">
+    <section class="intro">
+      <h1 id="title">Which channel brought your applicants?</h1>
+      <p class="lead" id="lead">One short link per channel. Post the WhatsApp link in WhatsApp, the poster QR on the poster. The counts tell you where people came from, with link previews taken out.</p>
+    </section>
     <p id="status" class="notice" role="status" hidden></p>
 
     <section id="home" hidden>
@@ -47,6 +53,7 @@
           <div class="field"><label for="c-name">Campaign name</label><input id="c-name" name="name" type="text" maxlength="80" required placeholder="Cohort 5 applications"></div>
           <div class="field"><label for="c-dest">Where people should land</label><input id="c-dest" name="destination" type="url" required placeholder="https://yourhub.org/apply"></div>
           <fieldset class="channels"><legend>Channels</legend><div id="channel-boxes" class="checks"></div></fieldset>
+          <div class="field"><label for="c-custom">Another channel <span class="hint">(optional)</span></label><input id="c-custom" name="custom" type="text" maxlength="30" placeholder="Radio"></div>
           <button class="btn btn-primary" type="submit">Make links</button>
           <p class="hint">No sign-up. You get a private stats link. Links on this free demo last 30 days.</p>
         </form>
@@ -64,7 +71,7 @@
         <div class="tile"><span class="tile-label">People</span><span class="tile-value" id="t-people">0</span><span class="tile-sub" id="t-people-sub"></span></div>
         <div class="tile"><span class="tile-label">Top channel</span><span class="tile-value tile-text" id="t-top">None yet</span><span class="tile-sub" id="t-top-sub"></span></div>
         <div class="tile"><span class="tile-label">On a phone</span><span class="tile-value" id="t-phone">0%</span><span class="tile-sub">of people</span></div>
-        <div class="tile"><span class="tile-label">Previews left out</span><span class="tile-value" id="t-previews">0</span><span class="tile-sub">WhatsApp, LinkedIn and other bots</span></div>
+        <div class="tile"><span class="tile-label">Link previews (not people)</span><span class="tile-value" id="t-previews">0</span><span class="tile-sub">WhatsApp, LinkedIn and other apps fetching the link</span></div>
       </div>
       <div class="pair">
         <section class="card" aria-labelledby="by-h">
@@ -77,33 +84,82 @@
           <p class="hint" id="days-hint"></p>
         </section>
       </div>
-      <section class="card" aria-labelledby="links-h">
-        <div class="head-row"><h2 id="links-h">Your links</h2><span class="hint" id="expires"></span></div>
-        <div class="table-scroll">
-          <table class="links">
-            <thead><tr><th scope="col">Channel</th><th scope="col">Short link</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
-            <tbody id="link-rows"></tbody>
-          </table>
+      <div class="links-grid">
+        <section class="card links-card" aria-labelledby="links-h">
+          <div class="head-row"><h2 id="links-h">Your links</h2><span class="hint" id="expires"></span></div>
+          <div class="table-scroll">
+            <table class="links">
+              <thead><tr><th scope="col">Channel</th><th scope="col">Short link</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+              <tbody id="link-rows"></tbody>
+            </table>
+          </div>
+          <p class="hint">Lands on <span id="dest" class="dest"></span></p>
+        </section>
+        <div class="side">
+          <section class="card" id="demo-note" hidden>
+            <h2>Add a channel later</h2>
+            <p>On your own campaign you can add a channel mid-campaign, like Radio or a partner's newsletter, and change where people land. Old links keep their counts.</p>
+            <p class="hint">The demo stays as it is.</p>
+            <a class="btn btn-primary" href="/">Make your own campaign</a>
+          </section>
+          <section class="card" id="manage-card" aria-labelledby="manage-h" hidden>
+            <h2 id="manage-h">Add a channel</h2>
+            <form id="add-form" class="field-stack">
+              <fieldset class="channels"><legend class="visually-hidden">Channels not in use yet</legend><div id="add-boxes" class="checks"></div></fieldset>
+              <div class="field"><label for="m-custom">Or name your own</label><input id="m-custom" name="custom" type="text" maxlength="30" placeholder="Radio"></div>
+              <button class="btn btn-primary" type="submit">Add links</button>
+            </form>
+            <form id="dest-form" class="field-stack spaced">
+              <div class="field"><label for="m-dest">Where people land</label><input id="m-dest" name="destination" type="url" required maxlength="600"></div>
+              <button class="btn" type="submit">Save the new link</button>
+              <p class="hint">Short links you already shared keep working and send people to the new page.</p>
+            </form>
+          </section>
+          <section class="card" id="private-card" hidden>
+            <h2>Your private stats link</h2>
+            <p class="hint">Keep it. It is the only way back to these numbers.</p>
+            <div class="copy-row"><input id="stats-link" type="text" readonly aria-label="Private stats link"><button class="btn" type="button" data-copy="stats-link">Copy</button></div>
+          </section>
         </div>
-        <p class="hint">Lands on <span id="dest"></span></p>
-      </section>
-      <section class="card" id="private-card" hidden>
-        <h2>Your private stats link</h2>
-        <p class="hint">Keep it. It is the only way back to these numbers.</p>
-        <div class="copy-row"><input id="stats-link" type="text" readonly aria-label="Private stats link"><button class="btn" type="button" data-copy="stats-link">Copy</button></div>
-      </section>
+      </div>
     </section>
 
     <dialog id="qr-dialog" aria-labelledby="qr-h">
       <h2 id="qr-h">QR code</h2>
       <div id="qr" class="qr"></div>
       <p class="hint" id="qr-link"></p>
-      <div class="actions"><a class="btn btn-primary" id="qr-download" download="campaign-qr.svg">Download SVG</a><button class="btn" type="button" id="qr-close">Close</button></div>
+      <div class="actions"><a class="btn btn-primary" id="qr-png" download="campaign-qr.png">Download PNG</a><a class="btn" id="qr-download" download="campaign-qr.svg">Download SVG</a><button class="btn" type="button" id="qr-close">Close</button></div>
+      <p class="hint">The PNG is 1200 pixels wide with the channel name under the code, ready for a poster.</p>
     </dialog>
   </main>
 
-  <footer class="wrap foot">
-    <p>Open source: <a href="https://github.com/bytemel/campaign-links">github.com/bytemel/campaign-links</a>. Built by <a href="https://timmwangi.com">Timothy Mwangi</a>.</p>
+  <footer class="foot no-print">
+    <div class="wrap foot-grid">
+      <div>
+        <p class="foot-name">Campaign Links</p>
+        <p>Free and open source (MIT). <a href="https://github.com/bytemel/campaign-links">Source on GitHub</a>.</p>
+        <p>Built by <a href="https://timmwangi.com">Timothy Mwangi</a> in Nairobi.</p>
+        <p>&copy; <span data-year></span> Timothy Mwangi</p>
+      </div>
+      <nav aria-label="More free tools">
+        <p class="foot-h">More free tools</p>
+        <ul class="foot-tools">
+          <li><a href="https://apply-desk-omega.vercel.app/">Apply Desk</a></li>
+          <li><a href="https://ask-the-room.vercel.app/">Ask the Room</a></li>
+          <li><a href="https://mentor-hours.vercel.app/">Mentor Hours</a></li>
+          <li><a href="https://event-feedback-ten.vercel.app/">Event Feedback</a></li>
+          <li><a href="https://bytemel.github.io/event-checkin/">Event Check-in</a></li>
+          <li><a href="https://bytemel.github.io/judging-desk/">Judging Desk</a></li>
+          <li><a href="https://bytemel.github.io/cohort-pulse/">Cohort Pulse</a></li>
+          <li><a href="https://mpesa-match.vercel.app/">M-Pesa Match</a></li>
+          <li><a href="https://paystack-mpesa-kit.vercel.app/">Paystack M-Pesa Kit</a></li>
+          <li><a href="https://bytemel.github.io/sms-kit-kenya/">SMS Kit Kenya</a></li>
+          <li><a href="https://site-launch-check.vercel.app/">Site Launch Check</a></li>
+          <li><a href="https://docent-drab.vercel.app/">Docent</a></li>
+          <li><a href="https://chromewebstore.google.com/detail/tafsiri-live-meeting-tran/jabmecmcfkdnnkkiehnfokifbbfbbkbd">Tafsiri</a></li>
+        </ul>
+      </nav>
+    </div>
   </footer>
 </body>
 </html>
